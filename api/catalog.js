@@ -8,4 +8,3 @@ export default async function handler(req, res) {
     return send(res, 200, { collections: cat.collections || COLLECTIONS, listings, updatedAt: cat.updatedAt }, "public, max-age=0, s-maxage=15, stale-while-revalidate=60");
   } catch (e) { console.error(e); return send(res, 500, { error: "Could not load the catalog" }); }
 }
-
