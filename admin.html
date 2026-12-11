@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin | CrowdHealth Goods</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/admin.css">
+</head>
+<body>
+<header class="site-head">
+  <a href="/" class="brand"><span class="wordmark">Crowd<span>Health</span></span><small>GOODS · ADMIN</small></a>
+  <nav class="tabs" id="tabs" hidden><button type="button" data-tab="listings" aria-pressed="true">Listings</button><button type="button" data-tab="feedback" aria-pressed="false">Feedback &amp; Pre-orders</button></nav>
+  <div class="head-actions" id="head-actions" hidden><button type="button" class="ghost" id="export-btn">Export backup (.zip)</button><a class="ghost" href="/" target="_blank" rel="noopener">View store ↗</a><button type="button" class="link" id="logout">Sign out</button></div>
+</header>
+
+<section class="login" id="login">
+  <form id="login-form" class="card">
+    <h1>Admin</h1>
+    <p class="muted">Enter the admin key to edit listings and see feedback.</p>
+    <label>Admin key<input type="password" name="key" autocomplete="current-password" required></label>
+    <button class="primary">Sign in</button>
+    <p class="status" id="login-status"></p>
+  </form>
+</section>
+
+<main id="app" hidden>
+  <section id="tab-listings" class="layout">
+    <aside class="list-pane">
+      <div class="list-head"><h2>Listings <span class="muted" id="list-count"></span></h2><button type="button" class="primary small" id="new-btn">+ New Listing</button></div>
+      <input type="search" id="filter" placeholder="Search listings" aria-label="Search listings">
+      <ol class="list" id="list"></ol>
+    </aside>
+    <section class="editor" id="editor"><div class="empty-state"><h2>Pick a listing to edit</h2><p class="muted">Or create a new one. Changes go live as soon as you save.</p></div></section>
+  </section>
+  <section id="tab-feedback" hidden>
+    <div class="fb-grid">
+      <div class="card"><div class="card-head"><h2>Popularity</h2><button class="ghost small" data-csv="likes">Export CSV</button></div><table class="table" id="leaderboard"></table></div>
+      <div class="card"><div class="card-head"><h2>Pre-order requests <span class="muted" id="po-count"></span></h2><button class="ghost small" data-csv="preorders">Export CSV</button></div><div class="scroll"><table class="table" id="preorders"></table></div></div>
+      <div class="card wide"><div class="card-head"><h2>Comments <span class="muted" id="c-count"></span></h2><button class="ghost small" data-csv="comments">Export CSV</button></div><div id="comments-admin"></div></div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/assets/admin.js" defer><\/script>
+</body>
+</html>
