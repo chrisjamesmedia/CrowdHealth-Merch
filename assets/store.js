@@ -7,6 +7,9 @@
   let visitor = store.get(VISITOR_KEY, "");
   if (!/^[a-zA-Z0-9_-]{8,64}$/.test(visitor)) { visitor = "v" + (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "") : Math.random().toString(36).slice(2) + Date.now().toString(36)); store.set(VISITOR_KEY, visitor); }
   let liked = new Set(store.get(LIKED_KEY, []));
+  const RECENT_KEY = "ch-goods-recent-v1";
+  const recent = store.get(RECENT_KEY, {});
+  const remember = (id, field, n) => { recent[id] = { ...(recent[id] || {}), [field]: n, at: Date.now() }; store.set(RECENT_KEY, recent); };
   let catalog = [], collections = [], collection = "All", onlyLiked = false, active = null, view = "front";
   const dialog = $("#product-dialog");
 
@@ -20,6 +23,7 @@
       if (!r.ok) throw new Error();
       const data = await r.json();
       catalog = data.listings.filter((l) => firstImg(l));
+      for (const l of catalog) { const r = recent[l.id]; if (r && Date.now() - r.at < 120000) { if (r.likes != null) l.likes = r.likes; if (r.comments != null) l.comments = Math.max(l.comments, r.comments); } }
       collections = data.collections || [];
       renderFilters(); render();
       const hash = decodeURIComponent(location.hash.slice(1));
@@ -69,7 +73,7 @@
     try {
       const r = await fetch("/api/likes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug: id, visitor, liked: on }) });
       const d = await r.json(); if (!r.ok) throw new Error(d.error);
-      l.likes = d.likes; render(); if (active?.id === id) renderLike();
+      l.likes = d.likes; remember(id, "likes", d.likes); render(); if (active?.id === id) renderLike();
     } catch { on ? liked.delete(id) : liked.add(id); l.likes = Math.max(0, l.likes + (on ? -1 : 1)); store.set(LIKED_KEY, [...liked]); render(); if (active?.id === id) renderLike(); toast("Could not save your like. Try again."); }
   }
 
@@ -167,10 +171,11 @@
       const id = active.id;
       submit(e.target, "/api/comments", "#comment-status", { slug: id }, (d) => {
         const el = $("#comments"); renderComments([...(el?._list || []), d.comment]);
-        const l = catalog.find((x) => x.id === id); if (l) { l.comments++; render(); }
+        const l = catalog.find((x) => x.id === id); if (l) { l.comments++; remember(id, "comments", l.comments); render(); }
         const st = $("#comment-status"); st.className = "status ok"; st.textContent = "Posted.";
       });
     }
   });
   load();
 })();
+
