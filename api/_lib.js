@@ -2,7 +2,7 @@ import { put, list, del, get } from "@vercel/blob";
 
 export const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const VISITOR = /^[a-zA-Z0-9_-]{8,64}$/;
-export const SLOTS = ["front", "back", "model"];
+export const SLOTS = ["front", "back", "model", "photo4", "photo5", "photo6"];
 export const CATALOG = "catalog/listings.json";
 export const COLLECTIONS = ["More Health, More Wealth", "Hawk & Eagle", "Family", "Nature & Tree", "Slogans", "Winter", "New Concepts"];
 
