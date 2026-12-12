@@ -78,7 +78,7 @@
     if (dirty()) {toast("Save your listing first");return;}
     if(uploading || saving) return; photoDirty=false; const id = "listing-" + Date.now().toString(36);
     listings.unshift({ id, title: "", collection: collections[0] || "New Concepts", description: "", sizes: ["S", "M", "L", "XL", "XXL"], price: null, note: "", color: "", visible: true, images: {} });
-    selId = id; renderList(); renderEditor(); $("#f-title")?.select();
+    selId = id; renderList(); renderEditor(); photoDirty=true; $("#f-title")?.select();
     setStatus("New listing — add photos, choose a section, then publish");
   });
 
@@ -122,11 +122,11 @@
     }
   });
   editor.addEventListener("click", async (e) => {
-    if(uploading || saving) return; if (e.target.id === "save-btn") { if(!$("#ed-form").reportValidity())return; if(!photos(sel()).length){toast("Add at least one photo");return;} applyForm(); try { await publish(); photoDirty=false; snapshot = formVals(); renderList(); $(".ed-head h2").textContent = sel().title; } catch {} return; }
+    if(uploading || saving) return; if (e.target.id === "save-btn") { if(!$("#ed-form").reportValidity() || !$("#f-title").value.trim()){toast("Enter a title");return;} if(!photos(sel()).length){toast("Add at least one photo");return;} applyForm(); try { await publish(); photoDirty=false; snapshot = formVals(); renderList(); $(".ed-head h2").textContent = sel().title; } catch {} return; }
     if (e.target.id === "delete-btn") {
-      const l = sel(); if (!confirm('Delete "' + l.title + '"? This removes it from the store, along with its photos, likes, and comments.')) return;
+      const l = sel(); if (!confirm('Remove "' + l.title + '" from the catalog? Photos and feedback will be preserved.')) return;
       listings = listings.filter((x) => x.id !== l.id); selId = null;
-      try { await publish("Listing deleted"); api("/api/admin?action=purge-listing", { method: "POST", body: JSON.stringify({ slug: l.id }) }).catch(() => {}); } catch {}
+      try { await publish("Listing removed"); photoDirty=false; } catch { listings.unshift(l); selId=l.id; }
       renderList(); renderEditor(); return;
     }
     if(e.target.id==="photo-add") $("#photo-files").click();
