@@ -2,7 +2,7 @@
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const KEY = "ch-goods-admin-key";
-  const SLOTS = [["front", "Front", "default card"], ["back", "Back", "shown on hover"], ["model", "On-Model", "shown in modal"]];
+  const SLOTS = ["front","back","model","photo4","photo5","photo6"]; const photos=l=>SLOTS.filter(s=>l.images?.[s]); let uploading=false, photoDirty=false;
   let key = sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || "";
   let listings = [], collections = [], counts = { likes: {}, comments: {} }, selId = null, feedback = null, saving = false;
 
@@ -46,7 +46,7 @@
     finally { saving = false; }
   }
   const setStatus = (t, cls = "") => { const s = $("#save-status"); if (s) { s.className = "status " + cls; s.textContent = t; } };
-  const thumbOf = (l) => (l.images?.front || l.images?.back || l.images?.model || {}).thumb || "";
+  const thumbOf = (l) => (l.images?.[photos(l)[0]] || {}).thumb || "";
   const sel = () => listings.find((l) => l.id === selId);
 
   // ---------- list ----------
@@ -61,30 +61,31 @@
   }
   $("#filter").addEventListener("input", renderList);
   $("#list").addEventListener("click", async (e) => {
-    const row = e.target.closest(".row"); if (!row) return;
+    if(uploading || saving) return; const row = e.target.closest(".row"); if (!row) return;
     const mv = e.target.closest("[data-move]");
-    if (mv) {
+    if (mv) { if(dirty()){toast("Save your listing first");return;}
       const i = listings.findIndex((l) => l.id === row.dataset.id), j = i + Number(mv.dataset.move);
       if (j < 0 || j >= listings.length) return;
       [listings[i], listings[j]] = [listings[j], listings[i]]; renderList();
       try { await publish("Order saved"); } catch {}
       return;
     }
-    if (dirty() && !confirm("You have unsaved edits on this listing. Discard them?")) return;
-    selId = row.dataset.id; renderList(); renderEditor();
+    if (dirty()) {toast("Save your listing before switching");return;}
+    photoDirty=false; selId = row.dataset.id; renderList(); renderEditor();
   });
+  $("#reset-catalog").addEventListener("click",async()=>{if(uploading||saving||dirty()){toast("Finish editing first");return;}if(!confirm("Hide all listings except the first 3 with photos? Existing listings and feedback are preserved."))return;const old=listings.map(l=>l.visible);let n=0;for(const l of listings)l.visible=photos(l).length>0&&n++<3;try{await publish("Starter catalog saved");}catch{listings.forEach((l,i)=>l.visible=old[i]);}renderList();renderEditor();});
   $("#new-btn").addEventListener("click", () => {
-    if (dirty() && !confirm("You have unsaved edits. Discard them?")) return;
-    const id = "listing-" + Date.now().toString(36);
-    listings.unshift({ id, title: "New listing", collection: collections[0] || "New Concepts", description: "", sizes: ["S", "M", "L", "XL", "XXL"], price: 35, note: "Sample price", color: "", visible: false, images: {} });
+    if (dirty()) {toast("Save your listing first");return;}
+    if(uploading || saving) return; photoDirty=false; const id = "listing-" + Date.now().toString(36);
+    listings.unshift({ id, title: "", collection: collections[0] || "New Concepts", description: "", sizes: ["S", "M", "L", "XL", "XXL"], price: null, note: "", color: "", visible: true, images: {} });
     selId = id; renderList(); renderEditor(); $("#f-title")?.select();
-    setStatus("New listing (hidden until you switch it to Visible and save)");
+    setStatus("New listing — add photos, choose a section, then publish");
   });
 
   // ---------- editor ----------
   let snapshot = "";
   const formVals = () => { const f = $("#ed-form"); if (!f) return null; const d = Object.fromEntries(new FormData(f)); d.visible = $("#f-visible").checked; return JSON.stringify(d); };
-  const dirty = () => { const v = formVals(); return v !== null && v !== snapshot; };
+  const dirty = () => { const v = formVals(); return photoDirty || (v !== null && v !== snapshot); };
   function renderEditor() {
     const l = sel(); const ed = $("#editor");
     if (!l) { ed.innerHTML = '<div class="empty-state"><h2>Pick a listing to edit</h2><p class="muted">Or create a new one with + New Listing. Changes go live as soon as you save.</p></div>'; return; }
@@ -93,30 +94,22 @@
       '<div class="ed-head"><h2>' + esc(l.title) + '</h2><a class="ghost small" href="/#' + esc(l.id) + '" target="_blank" rel="noopener">Preview ↗</a></div>' +
       '<form id="ed-form" class="fields" autocomplete="off">' +
       '<label class="full">Title<input id="f-title" name="title" maxlength="120" required value="' + esc(l.title) + '"></label>' +
-      '<label>Collection<select name="collection">' + colOpts + '<option value="__new">+ New collection…</option></select></label>' +
-      '<label>Color<input name="color" maxlength="60" value="' + esc(l.color) + '" placeholder="Forest / Oat"></label>' +
-      '<label>Price (USD)<input name="price" type="number" min="0" step="1" value="' + esc(l.price ?? "") + '" placeholder="35"></label>' +
-      '<label>Price note<input name="note" maxlength="80" value="' + esc(l.note) + '" placeholder="Sample price"></label>' +
+      '<label>Section<select name="collection">' + colOpts + '<option value="__new">+ New collection…</option></select></label>' +
+      '<label>Color (optional)<input name="color" maxlength="60" value="' + esc(l.color) + '" placeholder="Forest / Oat"></label>' +
+      '<label>Price (optional, USD)<input name="price" type="number" min="0" step="1" value="' + esc(l.price ?? "") + '" placeholder="35"></label>' +
+      '<label>Price note (optional)<input name="note" maxlength="80" value="' + esc(l.note) + '" placeholder="Sample price"></label>' +
       '<label class="full">Sizes (comma separated; leave blank for one-size)<input name="sizes" value="' + esc((l.sizes || []).join(", ")) + '" placeholder="S, M, L, XL, XXL  or  S/M, L/XL, XL/2XL"></label>' +
-      '<label class="full">Description<textarea name="description" maxlength="1200">' + esc(l.description) + "</textarea></label>" +
+      '<label class="full">Description (optional)<textarea name="description" maxlength="1200">' + esc(l.description) + "</textarea></label>" +
       '<label class="toggle"><input type="checkbox" id="f-visible"' + (l.visible !== false ? " checked" : "") + "> Visible on the store <span class=\"muted\">(uncheck to hide)</span></label>" +
       "</form>" +
-      '<div class="slots">' + SLOTS.map(([s, name, hint]) => {
-        const im = l.images?.[s];
-        return '<div class="slot" data-slot="' + s + '"><h3>' + name + " <span>· " + hint + '</span></h3><div class="drop" tabindex="0" role="button" aria-label="Upload ' + name + ' photo">' +
-          (im ? '<img src="' + esc(im.thumb || im.src) + '" alt="">' : "<span>Drop a photo here<br>or click to choose</span>") +
-          '</div><input type="file" accept="image/*" hidden><div class="slot-actions">' +
-          '<button type="button" class="ghost small" data-act="pick">' + (im ? "Replace" : "Upload") + "</button>" +
-          (im ? '<button type="button" class="ghost small" data-act="remove">Remove photo</button>' : "") + "</div></div>";
-      }).join("") + "</div>" +
-      '<p class="muted" style="margin-top:10px;font-size:.82rem">Photos are auto-fit to 4:5 and compressed. Front shows on the card, Back crossfades in on hover, On-Model leads the product popup.</p>' +
+      '<section class="photo-panel"><h3>Photos</h3><p class="muted">Choose or drop 2–3 photos together. The first is the cover. Up to 6 photos.</p><div class="photo-grid">' + photos(l).map((slot,i) => '<div class="photo-tile"><img src="' + esc(l.images[slot].thumb || l.images[slot].src) + '" alt="Photo ' + (i+1) + '"><div class="photo-actions"><span>' + (i===0?'Cover':'Photo '+(i+1)) + '</span>' + (i?'<button type="button" data-cover="'+slot+'">Make cover</button>':'') + '<button type="button" data-remove="'+slot+'">Remove</button></div></div>').join("") + '</div><button type="button" class="photo-add" id="photo-add" '+(photos(l).length>=6?'disabled':'')+'>+ Add photos</button><input id="photo-files" type="file" accept="image/*" multiple hidden><p id="photo-status" class="status" aria-live="polite"></p></section>' +
       '<div class="savebar"><p class="status" id="save-status"></p><button type="button" class="danger" id="delete-btn">Delete listing</button><button type="button" class="primary" id="save-btn">Save &amp; publish</button></div>';
-    snapshot = formVals();
+    snapshot = formVals(); const panel=$(".photo-panel"); if(panel) ed.insertBefore(panel,$("#ed-form"));
   }
   const applyForm = () => {
     const l = sel(); const f = $("#ed-form"); if (!l || !f) return;
     const d = Object.fromEntries(new FormData(f));
-    l.title = d.title.trim() || "Untitled"; l.collection = d.collection; l.color = d.color.trim(); l.note = d.note.trim();
+    l.title = d.title.trim(); l.collection = d.collection; l.color = d.color.trim(); l.note = d.note.trim();
     l.price = d.price === "" ? null : Number(d.price); l.description = d.description.trim();
     l.sizes = d.sizes.split(",").map((s) => s.trim()).filter(Boolean); l.visible = $("#f-visible").checked;
   };
@@ -129,23 +122,25 @@
     }
   });
   editor.addEventListener("click", async (e) => {
-    if (e.target.id === "save-btn") { applyForm(); try { await publish(); snapshot = formVals(); renderList(); $(".ed-head h2").textContent = sel().title; } catch {} return; }
+    if(uploading || saving) return; if (e.target.id === "save-btn") { if(!$("#ed-form").reportValidity())return; if(!photos(sel()).length){toast("Add at least one photo");return;} applyForm(); try { await publish(); photoDirty=false; snapshot = formVals(); renderList(); $(".ed-head h2").textContent = sel().title; } catch {} return; }
     if (e.target.id === "delete-btn") {
       const l = sel(); if (!confirm('Delete "' + l.title + '"? This removes it from the store, along with its photos, likes, and comments.')) return;
       listings = listings.filter((x) => x.id !== l.id); selId = null;
       try { await publish("Listing deleted"); api("/api/admin?action=purge-listing", { method: "POST", body: JSON.stringify({ slug: l.id }) }).catch(() => {}); } catch {}
       renderList(); renderEditor(); return;
     }
-    const slot = e.target.closest(".slot"); if (!slot) return;
-    const act = e.target.closest("[data-act]")?.dataset.act;
-    if (act === "remove") { applyForm(); delete sel().images[slot.dataset.slot]; renderEditor(); renderList(); try { await publish("Photo removed"); } catch {} return; }
-    if (act === "pick" || e.target.closest(".drop")) slot.querySelector("input[type=file]").click();
+    if(e.target.id==="photo-add") $("#photo-files").click();
+    const rm=e.target.closest("[data-remove]"),cv=e.target.closest("[data-cover]");
+    if(rm||cv){applyForm();const l=sel(),chosen=rm?.dataset.remove||cv.dataset.cover;const next=photos(l).filter(x=>x!==chosen).map(x=>l.images[x]);if(cv)next.unshift(l.images[chosen]);l.images=Object.fromEntries(next.map((im,i)=>[SLOTS[i],im]));photoDirty=true;renderEditor();renderList();}
   });
-  editor.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("drop")) { e.preventDefault(); e.target.closest(".slot").querySelector("input[type=file]").click(); } });
-  editor.addEventListener("change", (e) => { if (e.target.type === "file" && e.target.files[0]) upload(e.target.closest(".slot").dataset.slot, e.target.files[0]); });
-  for (const ev of ["dragenter", "dragover"]) editor.addEventListener(ev, (e) => { const d = e.target.closest(".drop"); if (d) { e.preventDefault(); d.classList.add("over"); } });
-  editor.addEventListener("dragleave", (e) => { const d = e.target.closest(".drop"); if (d) d.classList.remove("over"); });
-  editor.addEventListener("drop", (e) => { const d = e.target.closest(".drop"); if (!d) return; e.preventDefault(); d.classList.remove("over"); const f = [...e.dataTransfer.files].find((x) => x.type.startsWith("image/")); if (f) upload(d.closest(".slot").dataset.slot, f); else toast("Drop an image file"); });
+  editor.addEventListener("change",e=>{if(e.target.id==="photo-files")uploadMany([...e.target.files]);});
+  editor.addEventListener("dragover",e=>{if(e.target.closest(".photo-panel"))e.preventDefault();});
+  editor.addEventListener("drop",e=>{if(e.target.closest(".photo-panel")){e.preventDefault();uploadMany([...e.dataTransfer.files]);}});
+  async function uploadMany(files){
+    if(uploading||saving||!sel())return;const l=sel();applyForm();uploading=true;$("#save-btn").disabled=true;$("#photo-add").disabled=true;$("#ed-form").inert=true;let errors=[];
+    try{for(const file of files){const slot=SLOTS.find(s=>!l.images?.[s]);if(!slot){errors.push("Maximum 6 photos");break;}$("#photo-status").textContent="Uploading "+file.name+"…";try{await upload(slot,file);photoDirty=true;}catch(e){errors.push(file.name+": "+e.message);}}}
+    finally{uploading=false;renderEditor();renderList();$("#photo-status").textContent=errors.join(" · ")||"Photos ready. Save & publish when finished.";}
+  }
 
   // ---------- image processing ----------
   async function loadImage(file) {
@@ -166,17 +161,13 @@
     if (!b || b.type !== "image/webp") b = await new Promise((res) => c.toBlob(res, "image/jpeg", q));
     return b;
   }
-  async function upload(slot, file) {
-    const l = sel(); if (!l) return; applyForm();
-    const drop = $('.slot[data-slot="' + slot + '"] .drop'); drop.insertAdjacentHTML("beforeend", '<div class="busy">Uploading…</div>');
-    try {
-      const img = await loadImage(file); const bg = bgColor(img);
-      const full = await render45(img, Math.min(1200, Math.max(600, img.width)), bg, 0.85), thumb = await render45(img, 480, bg, 0.8);
-      const up = (b, kind) => api("/api/upload?slug=" + encodeURIComponent(l.id) + "&slot=" + slot + "&kind=" + kind, { method: "POST", body: b, headers: { "content-type": b.type } });
-      const [a, t] = await Promise.all([up(full, "full"), up(thumb, "thumb")]);
-      l.images = l.images || {}; l.images[slot] = { src: a.src, thumb: t.src };
-      renderEditor(); renderList(); await publish("Photo uploaded & live");
-    } catch (err) { toast("Upload failed: " + err.message); drop.querySelector(".busy")?.remove(); }
+  async function upload(slot,file){
+    const l=sel(),img=await loadImage(file);
+    try{const encode=async(max,q)=>{const scale=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality="high";x.drawImage(img,0,0,c.width,c.height);let b=await new Promise(r=>c.toBlob(r,"image/webp",q));if(!b||b.type!=="image/webp")b=await new Promise(r=>c.toBlob(r,"image/jpeg",q));if(!b)throw Error("Unable to encode");return b;};
+    let full=await encode(2400,.88);if(full.size>4000000)full=await encode(1800,.78);if(full.size>4000000)throw Error("Image too large");const thumb=await encode(640,.82);
+    const up=(b,kind)=>api("/api/upload?slug="+encodeURIComponent(l.id)+"&slot="+slot+"&kind="+kind,{method:"POST",body:b,headers:{"content-type":b.type}});
+    const [a,t]=await Promise.all([up(full,"full"),up(thumb,"thumb")]);l.images=l.images||{};l.images[slot]={src:a.src,thumb:t.src};
+    }finally{img.close?.();}
   }
 
   // ---------- feedback ----------
