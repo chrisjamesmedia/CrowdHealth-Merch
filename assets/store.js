@@ -14,7 +14,7 @@
   const dialog = $("#product-dialog");
 
   const toast = (msg) => { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2200); };
-  const firstImg = (l) => l.images.front || l.images.back || l.images.model;
+  const photoSlots=l=>["front","back","model","photo4","photo5","photo6"].filter(s=>l.images?.[s]); const firstImg=l=>l.images?.[photoSlots(l)[0]];
   const heart = (on) => (on ? "♥" : "♡");
 
   async function load() {
@@ -58,7 +58,7 @@
       '<button type="button" class="heart" data-like="' + esc(l.id) + '" aria-pressed="' + on + '" aria-label="' + (on ? "Unlike " : "Like ") + esc(l.title) + '">' + heart(on) + "</button>" +
       '<button type="button" class="open" data-product="' + esc(l.id) + '" aria-label="View ' + esc(l.title) + '">' +
       '<div class="card-image' + (b ? " has-back" : "") + '"><img class="front" src="' + esc(f.thumb) + '" alt="" width="480" height="600" loading="lazy" decoding="async">' +
-      (b ? '<img class="back" src="' + esc(b.thumb) + '" alt="" width="480" height="600" loading="lazy" decoding="async"><span class="card-pill">Back view</span>' : "") + "</div>" +
+      (b ? '<img class="back" src="' + esc(b.thumb) + '" alt="" width="480" height="600" loading="lazy" decoding="async"><span class="card-pill">More photos</span>' : "") + "</div>" +
       '<div class="card-title"><h3>' + esc(l.title) + "</h3><strong>" + money(l.price) + "</strong></div>" +
       '<p class="color">' + esc(l.color) + (l.color ? " · " : "") + esc(l.collection) + "</p>" +
       '<p class="meta"><span>' + heart(on) + " " + l.likes + "</span>" + (l.comments ? "<span>💬 " + l.comments + "</span>" : "") + "</p>" +
@@ -86,21 +86,21 @@
 
   function setView(v) {
     view = v; const im = active.images[v]; if (!im) return;
-    const main = $("#main-img"); main.src = im.src; main.alt = active.title + " · " + ({ front: "front", back: "back", model: "on model" }[v]);
+    const main = $("#main-img"); main.src = im.src; main.alt = active.title + " · " + ("photo " + (photoSlots(active).indexOf(v)+1));
     for (const b of document.querySelectorAll(".views button")) b.setAttribute("aria-pressed", String(b.dataset.view === v));
   }
 
   function open(l) {
     active = l;
-    const slots = ["front", "back", "model"].filter((s) => l.images[s]);
-    const start = l.images.model ? "model" : slots[0];
+    const slots = photoSlots(l);
+    const start = slots[0];
     const label = { front: "Front", back: "Back", model: "On Model" };
     const sizes = l.sizes?.length ? '<label>Size<select name="size" required><option value="">Select</option>' + l.sizes.map((s) => "<option>" + esc(s) + "</option>").join("") + "</select></label>" : "";
     $("#product-content").innerHTML =
       '<article class="product-detail">' +
       '<form method="dialog" style="z-index:3"><button class="close" aria-label="Close product">×</button></form>' +
       '<div class="gallery"><img id="main-img" class="main" src="" alt="">' +
-      (slots.length > 1 ? '<div class="views" role="group" aria-label="Views">' + slots.map((s) => '<button type="button" data-view="' + s + '">' + label[s] + "</button>").join("") + "</div>" : "") + "</div>" +
+      (slots.length > 1 ? '<div class="views" role="group" aria-label="Views">' + slots.map((s,i) => '<button type="button" data-view="' + s + '" aria-label="Photo '+(i+1)+'"><img src="'+esc(l.images[s].thumb||l.images[s].src)+'" alt=""></button>').join("") + "</div>" : "") + "</div>" +
       '<div class="product-info">' +
       '<p class="tag">' + esc(l.collection) + '</p><h2 id="product-title">' + esc(l.title) + "</h2>" +
       '<p class="price">' + money(l.price) + (l.note ? "<small>" + esc(l.note) + "</small>" : "") + "</p>" +
